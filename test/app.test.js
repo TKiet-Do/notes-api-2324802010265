@@ -1,32 +1,25 @@
-const { describe, it, after } = require('node:test');
+const test = require('node:test');
 const assert = require('node:assert');
+const request = require('supertest');
 const app = require('../src/app');
 
-describe('GET /', () => {
-  let server;
-  let baseUrl;
+test('GET / trả về thông tin máy chủ', async () => {
+  const res = await request(app).get('/');
+  assert.strictEqual(res.status, 200);
+  assert.ok(res.body.message);
+});
 
-  after(() => {
-    return new Promise((resolve) => {
-      server.close(resolve);
-    });
-  });
+test('GET /notes không có token bị từ chối', async () => {
+  const res = await request(app).get('/notes');
+  assert.strictEqual(res.status, 401);
+});
 
-  it('trả về status 200 và JSON có các trường host, cpus, memoryGB', async () => {
-    await new Promise((resolve) => {
-      server = app.listen(0, () => {
-        const { port } = server.address();
-        baseUrl = `http://localhost:${port}`;
-        resolve();
-      });
-    });
+test('Đăng nhập với dữ liệu sai kiểu bị từ chối', async () => {
+  const res = await request(app).post('/auth/login').send({ email: { $gt: '' }, password: 'x' });
+  assert.strictEqual(res.status, 401);
+});
 
-    const res = await fetch(`${baseUrl}/`);
-    assert.strictEqual(res.status, 200);
-
-    const body = await res.json();
-    assert.ok(body.host, 'Thiếu trường host');
-    assert.ok(typeof body.cpus === 'number', 'Thiếu hoặc sai kiểu trường cpus');
-    assert.ok(typeof body.memoryGB === 'number', 'Thiếu hoặc sai kiểu trường memoryGB');
-  });
+test('Phản hồi có header bảo mật của helmet', async () => {
+  const res = await request(app).get('/');
+  assert.ok(res.headers['x-content-type-options']);
 });
